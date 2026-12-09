@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Vehicle Depreciation Calculator</title>
+<style>
+:root{--bg:#eef3f5;--card:#ffffff;--fg:#10222b;--muted:#5a6d77;--line:#d3dde2;--accent:#0b5d73;--accent-soft:#dcedf2;--good:#1b7a46;--warn:#a86400;--bad:#b3261e;--curve:#0b5d73;--listed:#b3261e;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0c171c;--card:#14242b;--fg:#e6f0f3;--muted:#93a9b3;--line:#27404a;--accent:#5ec0d8;--accent-soft:#17343e;--good:#5fd08e;--warn:#f0b24d;--bad:#ff8a80;--curve:#5ec0d8;--listed:#ff8a80}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0c171c;--card:#14242b;--fg:#e6f0f3;--muted:#93a9b3;--line:#27404a;--accent:#5ec0d8;--accent-soft:#17343e;--good:#5fd08e;--warn:#f0b24d;--bad:#ff8a80;--curve:#5ec0d8;--listed:#ff8a80}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
+.wrap{max-width:1080px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:1.7rem;margin:0 0 4px;letter-spacing:-.01em}
+.sub{color:var(--muted);margin:0 0 20px;max-width:62ch}
+.grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:16px;align-items:start}
+@media(max-width:820px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}
+.card h2{font-size:1.05rem;margin:0 0 12px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+label{display:block;font-size:.85rem;color:var(--muted);margin:10px 0 3px}
+input,select{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);font:inherit}
+input:focus,select:focus,.seg button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{flex:1;padding:9px;border:0;background:var(--bg);color:var(--fg);font:inherit;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--card);font-weight:600}
+.hint{font-size:.78rem;color:var(--muted);margin-top:3px}
+.big{font-size:2.3rem;font-weight:700;letter-spacing:-.02em;line-height:1.1}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
+.kpi{background:var(--accent-soft);border-radius:8px;padding:10px}
+.kpi b{display:block;font-size:1.15rem}
+.kpi span{font-size:.78rem;color:var(--muted)}
+.verdict{margin-top:14px;padding:10px 12px;border-radius:8px;border-left:4px solid var(--muted);background:var(--bg)}
+.verdict.good{border-color:var(--good)}.verdict.warn{border-color:var(--warn)}.verdict.bad{border-color:var(--bad)}
+.verdict b{display:block}
+.tablewrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:.9rem}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td.n,th.n{text-align:right}
+.pos{color:var(--good)}.neg{color:var(--bad)}
+svg{width:100%;height:auto;display:block}
+.stack>*+*{margin-top:16px}
+.note{font-size:.8rem;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Vehicle depreciation calculator</h1>
+<p class="sub">Estimate what a car or bike is worth today, how much value it has lost, and whether a listing is fairly priced. Everything updates as you type.</p>
+<div class="grid">
+<div class="card" id="form">
+<h2>Vehicle details</h2>
+<div class="seg" role="group" aria-label="Vehicle type">
+<button type="button" id="tCar" aria-pressed="true">Car</button>
+<button type="button" id="tBike" aria-pressed="false">Motorcycle / scooter</button>
+</div>
+<label for="seg">Segment and resale strength</label>
+<select id="seg"></select>
+<label for="price">Original ex-showroom price (₹)</label>
+<input id="price" type="number" min="10000" step="1000" value="1000000" inputmode="numeric">
+<div class="row">
+<div><label for="yr">Purchase year</label><input id="yr" type="number" min="1995" step="1" inputmode="numeric"></div>
+<div><label for="mo">Purchase month</label><select id="mo"></select></div>
+</div>
+<div class="row">
+<div><label for="km">Kilometres driven</label><input id="km" type="number" min="0" step="500" value="36000" inputmode="numeric"></div>
+<div><label for="own">Owners so far</label><select id="own"><option value="1">1st owner</option><option value="2">2nd owner</option><option value="3">3rd owner</option><option value="4">4th or more</option></select></div>
+</div>
+<div class="row">
+<div><label for="fuel">Fuel</label><select id="fuel"><option value="petrol">Petrol</option><option value="diesel">Diesel</option><option value="cng">CNG</option><option value="ev">Electric</option></select></div>
+<div id="trWrap"><label for="tr">Transmission</label><select id="tr"><option value="manual">Manual</option><option value="auto">Automatic</option></select></div>
+</div>
+<div class="row">
+<div><label for="cond">Overall condition</label><select id="cond"><option value="exc">Excellent</option><option value="good" selected>Good</option><option value="fair">Fair</option><option value="poor">Poor</option></select></div>
+<div><label for="acc">Accident history</label><select id="acc"><option value="none">None</option><option value="minor">Minor repair</option><option value="major">Major or structural</option></select></div>
+</div>
+<div class="row">
+<div><label for="svc">Service records</label><select id="svc"><option value="full">Full records</option><option value="part" selected>Partial</option><option value="none">None</option></select></div>
+<div><label for="reg">Registration</label><select id="reg"><option value="same">Same state as buyer</option><option value="other">Another state</option></select></div>
+</div>
+<label for="listed">Listed price on Spinny, OLX or elsewhere (₹, optional)</label>
+<input id="listed" type="number" min="0" step="1000" value="700000" inputmode="numeric">
+<p class="hint">Leave this empty to skip the listing check.</p>
+</div>
+
+<div class="stack">
+<div class="card" id="out"></div>
+<div class="card"><h2>Value over time</h2><div id="chart"></div><p class="note" id="chartNote"></p></div>
+<div class="card"><h2>What moved the price</h2><div class="tablewrap" id="break"></div></div>
+<div class="card"><h2>Next three years</h2><div class="tablewrap" id="fc"></div></div>
+</div>
+</div>
+<p class="note" style="margin-top:18px;max-width:80ch">This is a rule-based estimate. Depreciation rates and adjustments are assumptions based on typical Indian used-vehicle patterns, not a model trained on live sales, so treat the result as a guide and not a quote. Platforms like Spinny price from large sets of real transactions plus a physical inspection, which a calculator can’t replicate. A buyer’s final cost is also usually higher than the sticker price once RC transfer, insurance and fees are added, often by roughly 7 to 14%.</p>
+</div>
+
+<script>
+var SEGS={
+car:[["Budget hatchback (Alto, S-Presso, Kwid)",.12,.085],
+["Midsize hatchback (Swift, WagonR, Grand i10 Nios)",.1,.075],
+["Premium hatchback (Baleno, i20, Altroz)",.11,.08],
+["Compact sedan (Dzire, Aura, Amaze)",.12,.085],
+["Midsize sedan (Verna, City, Slavia)",.13,.09],
+["Sub-compact SUV (Punch, Exter, Magnite, Kiger)",.1,.075],
+["Compact SUV (Venue, Brezza, Nexon, Sonet)",.1,.07],
+["Midsize SUV (Creta, Seltos, Grand Vitara, Kushaq)",.11,.075],
+["Large or executive SUV (XUV700, Hector, Harrier, Safari)",.11,.08],
+["MPV (Ertiga, Innova, XL6, Carens)",.1,.07],
+["Luxury (BMW, Mercedes, Audi, Volvo)",.17,.12],
+["Electric car",.17,.12]],
+bike:[["Commuter 100-125cc (Splendor, Shine, Passion)",.14,.11],
+["Scooter (Activa, Jupiter, Access)",.11,.1],
+["Sport commuter 150-200cc (Pulsar, FZ, Apache, R15)",.14,.1],
+["Mid-size 350cc (Honda, Jawa, Benelli)",.14,.1],
+["Royal Enfield (Classic, Hunter, Bullet, Meteor)",.1,.09],
+["Premium 250-500cc (KTM, Triumph, Himalayan)",.15,.11],
+["Superbike or litre-class",.18,.12],
+["Electric two-wheeler",.22,.16]]};
+var type="car";
+var $=function(i){return document.getElementById(i)};
+var inr=function(v){return "₹"+Math.round(v).toLocaleString("en-IN")};
+var pct=function(v,d){return (v*100).toFixed(d==null?1:d)+"%"};
+var now=new Date();
+["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"].forEach(function(m,i){var o=document.createElement("option");o.value=i;o.textContent=m;$("mo").appendChild(o)});
+$("yr").value=now.getFullYear()-3;$("mo").value=0;
+
+function fillSeg(){var s=$("seg");s.innerHTML="";SEGS[type].forEach(function(x,i){var o=document.createElement("option");o.value=i;o.textContent=x[0];s.appendChild(o)});
+$("km").value=type==="car"?36000:24000;$("trWrap").style.display=type==="car"?"":"none";}
+function setType(t){type=t;$("tCar").setAttribute("aria-pressed",t==="car");$("tBike").setAttribute("aria-pressed",t==="bike");fillSeg();calc()}
+$("tCar").onclick=function(){setType("car")};$("tBike").onclick=function(){setType("bike")};
+
+function curve(P,age,d1,r){if(age<=0)return P;if(age<1)return P*(1-d1*age);return P*(1-d1)*Math.pow(1-r,age-1)}
+
+function adjustments(a,age,km){
+var out=[],perYr=type==="car"?12000:8000,rate=type==="car"?0.005:0.006;
+var excess=km-perYr*Math.max(age,0.25);
+var kmAdj=Math.max(-0.22,Math.min(0.08,-(excess/1000)*rate));
+out.push(["Mileage vs typical use ("+Math.round(perYr/1000)+"k km a year)",kmAdj]);
+out.push(["Ownership history",[0,0,-.06,-.12,-.18][a.own]]);
+var f=a.fuel,fa=0;if(f==="diesel"&&age>8)fa=-.06;else if(f==="cng")fa=-.02;else if(f==="petrol"&&age>12)fa=-.03;
+out.push(["Fuel type and age rules",fa]);
+if(type==="car")out.push(["Transmission",a.tr==="auto"?.02:0]);
+out.push(["Condition",{exc:.04,good:0,fair:-.07,poor:-.15}[a.cond]]);
+out.push(["Accident history",{none:0,minor:-.04,major:-.15}[a.acc]]);
+out.push(["Service records",{full:.02,part:0,none:-.03}[a.svc]]);
+out.push(["Registration state",a.reg==="other"?-.04:0]);
+return out}
+
+function fairValue(a,age,km){var s=SEGS[type][a.seg];var v=curve(a.P,age,s[1],s[2]);adjustments(a,age,km).forEach(function(x){v*=1+x[1]});return Math.max(v,a.P*0.03)}
+
+function read(){return{P:+$("price").value,yr:+$("yr").value,mo:+$("mo").value,km:+$("km").value||0,own:+$("own").value-1,fuel:$("fuel").value,
+tr:$("tr").value,cond:$("cond").value,acc:$("acc").value,svc:$("svc").value,reg:$("reg").value,seg:+$("seg").value,listed:$("listed").value===""?null:+$("listed").value}}
+
+function calc(){
+var a=read();
+if(!(a.P>0)||!(a.yr>1990)){$("out").innerHTML="<h2>Results</h2><p>Enter the original price and purchase year to see your estimate.</p>";$("chart").innerHTML="";$("break").innerHTML="";$("fc").innerHTML="";$("chartNote").textContent="";return}
+var age=Math.max(0,(now.getFullYear()-a.yr)+(now.getMonth()-a.mo)/12);
+if(age>30){$("out").innerHTML="<h2>Results</h2><p>This age is beyond what the estimate supports. Try a purchase year within the last 30 years.</p>";return}
+var s=SEGS[type][a.seg],perYr=age>0.25?a.km/age:(type==="car"?12000:8000);
+var fair=fairValue(a,age,a.km),lost=a.P-fair,tot=lost/a.P;
+var eff=age>0.1?1-Math.pow(fair/a.P,1/age):0;
+var pad=0.05+0.005*age,lo=fair*(1-pad),hi=fair*(1+pad);
+var h="<h2>Estimated fair value</h2><div class='big'>"+inr(fair)+"</div><div class='note'>Likely range "+inr(lo)+" to "+inr(hi)+" · vehicle age "+age.toFixed(1)+" years</div>";
+h+="<div class='kpis'><div class='kpi'><b>"+pct(tot)+"</b><span>Total depreciation</span></div><div class='kpi'><b>"+inr(lost)+"</b><span>Value lost</span></div><div class='kpi'><b>"+(age>0.1?pct(eff):"n/a")+"</b><span>Average yearly rate</span></div></div>";
+if(a.listed!=null&&a.listed>0){var d=(a.listed-fair)/fair,c,t,m;
+if(d>.12){c="bad";t="Overpriced";m="The listing is about "+pct(d,0)+" above the estimated fair value. Use that in negotiation."}
+else if(d>.05){c="warn";t="Slightly high";m="About "+pct(d,0)+" above fair value, which is often within normal negotiating room."}
+else if(d>=-.05){c="good";t="Fairly priced";m="The listing is within about 5% of the estimated fair value."}
+else if(d>=-.15){c="good";t="Below market";m="The listing is about "+pct(-d,0)+" under fair value. Good if the car checks out."}
+else{c="warn";t="Unusually cheap";m="The listing is "+pct(-d,0)+" under fair value. Check the accident history, paperwork and mileage carefully."}
+h+="<div class='verdict "+c+"'><b>"+t+" ("+(d>=0?"+":"")+pct(d,0)+" vs fair value)</b>"+m+"</div>"}
+$("out").innerHTML=h;
+
+var rows=adjustments(a,age,a.km),run=curve(a.P,age,s[1],s[2]);
+var b="<table><tr><th>Step</th><th class='n'>Change</th><th class='n'>Value after</th></tr><tr><td>Base value from age ("+s[0].split(" (")[0]+")</td><td class='n'>"+inr(run-a.P)+"</td><td class='n'>"+inr(run)+"</td></tr>";
+rows.forEach(function(x){var dlt=run*x[1];run+=dlt;var cls=dlt>0.5?"pos":(dlt<-0.5?"neg":"");b+="<tr><td>"+x[0]+"</td><td class='n "+cls+"'>"+(dlt>=0?"+":"−")+inr(Math.abs(dlt)).replace("₹","₹")+"</td><td class='n'>"+inr(run)+"</td></tr>"});
+$("break").innerHTML=b+"</table>";
+
+var f="<table><tr><th>Age</th><th class='n'>Estimated value</th><th class='n'>Lost vs today</th><th class='n'>Yearly drop</th></tr>",prev=fair;
+for(var i=1;i<=3;i++){var ag=age+i,v=fairValue(a,ag,perYr*ag);f+="<tr><td>"+ag.toFixed(1)+" years</td><td class='n'>"+inr(v)+"</td><td class='n neg'>−"+inr(fair-v)+"</td><td class='n'>"+pct(1-v/prev)+"</td></tr>";prev=v}
+$("fc").innerHTML=f+"</table>";
+
+var W=520,H=230,L=58,R=12,T=14,B=34,mx=Math.max(Math.ceil(age)+5,8),pts=[];
+var X=function(v){return L+(W-L-R)*v/mx},Y=function(v){return T+(H-T-B)*(1-v/a.P)};
+for(var g=0;g<=mx;g+=0.25){pts.push(X(g).toFixed(1)+","+Y(fairValue(a,g,perYr*g)).toFixed(1))}
+var sv="<svg viewBox='0 0 "+W+" "+H+"' role='img' aria-label='Estimated value by vehicle age'>";
+for(var k=0;k<=4;k++){var gv=a.P*k/4;sv+="<line x1='"+L+"' x2='"+(W-R)+"' y1='"+Y(gv)+"' y2='"+Y(gv)+"' stroke='var(--line)'/><text x='"+(L-6)+"' y='"+(Y(gv)+4)+"' text-anchor='end' font-size='11' fill='var(--muted)'>"+(gv>=100000?(gv/100000).toFixed(1)+"L":Math.round(gv/1000)+"k")+"</text>"}
+for(var x=0;x<=mx;x+=(mx>12?2:1)){sv+="<text x='"+X(x)+"' y='"+(H-12)+"' text-anchor='middle' font-size='11' fill='var(--muted)'>"+x+"</text>"}
+sv+="<text x='"+((L+W-R)/2)+"' y='"+(H-1)+"' text-anchor='middle' font-size='11' fill='var(--muted)'>Vehicle age (years)</text>";
+sv+="<polyline points='"+pts.join(" ")+"' fill='none' stroke='var(--curve)' stroke-width='2.5'/>";
+sv+="<circle cx='"+X(age)+"' cy='"+Y(fair)+"' r='6' fill='var(--curve)'/>";
+if(a.listed>0&&a.listed<=a.P*1.05)sv+="<circle cx='"+X(age)+"' cy='"+Y(Math.min(a.listed,a.P))+"' r='6' fill='none' stroke='var(--listed)' stroke-width='2.5'/>";
+$("chart").innerHTML=sv+"</svg>";
+$("chartNote").textContent="Filled dot: estimated fair value today."+(a.listed>0?" Red ring: the listed price.":"")+" The curve assumes the vehicle keeps its current yearly mileage."}
+
+document.querySelectorAll("#form input,#form select").forEach(function(e){e.addEventListener("input",calc);e.addEventListener("change",calc)});
+fillSeg();calc();
+</script>
+</body>
+</html>
